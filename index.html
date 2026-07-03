@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="ko" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Pixel Vision - 세종수학체험센터</title>
+  
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  
+  <style>
+    * { font-family: 'Noto Sans KR', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    
+    .pixel-cell {
+      transition: background-color 0.1s ease, border-color 0.1s ease;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .pixel-cell:hover { transform: scale(1.15); z-index: 2; border-color: rgba(255,255,255,0.4); }
+    
+    /* 칠할 때 튀어오르는 애니메이션 */
+    @keyframes paintPulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.3); border-color: #ff9500; z-index: 5; }
+      100% { transform: scale(1); }
+    }
+    .paint-anim { animation: paintPulse 0.2s ease-out; }
+
+    .mode-btn { transition: all 0.2s; }
+    .mode-btn.active { transform: scale(1.05); }
+    
+    /* 컬러 버튼 하이라이트 */
+    .color-btn { transition: transform 0.1s, box-shadow 0.1s; }
+    .color-btn:active { transform: scale(0.9); }
+    .color-btn.active-color {
+      box-shadow: 0 0 0 3px #ff9500;
+      border-color: #ff9500 !important;
+      transform: scale(1.15);
+      z-index: 10;
+    }
+
+    /* 통통 튀는 애니메이션 (버튼용) */
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.3); }
+      100% { transform: scale(1); }
+    }
+    .pop-anim { animation: pop 0.2s ease-out; }
+
+    /* 전체 삭제 시 흔들림 애니메이션 */
+    @keyframes shake {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-2deg) scale(0.98); }
+      75% { transform: rotate(2deg) scale(0.98); }
+    }
+    .shake-anim { animation: shake 0.3s ease-in-out; }
+
+    @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    .fade-up { animation: fadeUp 0.5s ease forwards; }
+    
+    .grid-wrap { display: grid; gap: 1px; }
+    body { box-sizing: border-box; overscroll-behavior-y: contain; }
+  </style>
+</head>
+<body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto" style="background:#1a0f00;">
+    
+    <!-- Header -->
+    <div class="text-center pt-5 pb-2 px-4 fade-up">
+      <div class="inline-flex items-center gap-2 mb-2 px-4 py-1.5 rounded-full" style="background:#2d1810;">
+        <i data-lucide="eye" style="width:16px;height:16px;color:#ff9500;"></i> 
+        <span class="text-xs font-bold tracking-wide" style="color:#ff9500;">AI PIXEL VISION</span>
+      </div>
+      <h1 id="mainTitle" class="text-2xl md:text-3xl font-black mb-1" style="color:#fff9f0;">세종수학체험센터 AI 눈으로 보기</h1>
+      <p id="subtitle" class="text-xs sm:text-sm" style="color:#ffb380;">픽셀을 클릭하거나 드래그해서 그림을 그려보세요!</p>
+    </div>
+    
+    <!-- Controls -->
+    <div class="flex flex-col items-center gap-2.5 px-4 pb-3 fade-up" style="animation-delay:0.1s;">
+      
+      <!-- Color Mode Toggle -->
+      <div class="flex rounded-xl overflow-hidden" style="background:#2d1810;">
+        <button id="btnGrayscale" onclick="setColorMode('grayscale')" class="mode-btn active px-4 py-2 text-xs font-bold flex items-center gap-1.5" style="background:#ff9500;color:#fff;"> 
+          <i data-lucide="circle" style="width:14px;height:14px;"></i> 흑백 
+        </button> 
+        <button id="btnColor" onclick="setColorMode('color')" class="mode-btn px-4 py-2 text-xs font-bold flex items-center gap-1.5" style="color:#ffb380;"> 
+          <i data-lucide="palette" style="width:14px;height:14px;"></i> 컬러 
+        </button>
+      </div>
+      
+      <!-- Grayscale Picker (9단계) -->
+      <div id="grayscaleControls" class="flex flex-wrap justify-center items-center gap-1.5 rounded-xl px-4 py-1.5 max-w-[400px]" style="background:#2d1810;">
+        <span class="text-xs mr-1 font-bold" style="color:#ffb380;">밝기:</span> 
+        <button onclick="setBrightness(0, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#000000;border-color:#5c3a1f;"></button> 
+        <button onclick="setBrightness(32, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#202020;border-color:#5c3a1f;"></button> 
+        <button onclick="setBrightness(64, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#404040;border-color:#5c3a1f;"></button> 
+        <button onclick="setBrightness(96, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#606060;border-color:#5c3a1f;"></button> 
+        <button onclick="setBrightness(128, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#808080;border-color:#5c3a1f;"></button> 
+        <button onclick="setBrightness(160, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#a0a0a0;border-color:#5c3a1f;"></button> 
+        <button onclick="setBrightness(192, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#c0c0c0;border-color:#5c3a1f;"></button> 
+        <button onclick="setBrightness(224, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#e0e0e0;border-color:#5c3a1f;"></button> 
+        <button onclick="setBrightness(255, this)" id="defaultGrayBtn" class="color-btn active-color w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#ffffff;border-color:#5c3a1f;"></button> 
+        <div class="w-px h-6 mx-1" style="background:#5c3a1f;"></div>
+        <button onclick="setBrightness(-1, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2 flex items-center justify-center" style="background:#2d1810;border-color:#ff5a3d;"> 
+          <i data-lucide="eraser" style="width:14px;height:14px;color:#ff5a3d;"></i> 
+        </button>
+      </div>
+      
+      <!-- Color Picker (16색상) -->
+      <div id="colorControls" class="flex flex-wrap justify-center items-center gap-1.5 rounded-xl px-4 py-1.5 max-w-[400px]" style="background:#2d1810;display:none;">
+        <span class="text-xs mr-1 font-bold w-full text-center sm:w-auto" style="color:#ffb380;">색상:</span> 
+        <button onclick="setColor(255,0,0, this)" id="defaultColorBtn" class="color-btn active-color w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#ff0000;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(255,128,0, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#ff8000;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(255,255,0, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#ffff00;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(128,255,0, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#80ff00;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(0,255,0, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#00ff00;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(0,128,0, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#008000;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(0,255,255, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#00ffff;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(100,150,255, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#6496ff;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(0,0,255, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#0000ff;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(0,0,128, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#000080;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(128,0,128, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#800080;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(255,0,255, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#ff00ff;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(139,69,19, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#8b4513;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(255,255,255, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#ffffff;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(128,128,128, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#808080;border-color:#5c3a1f;"></button> 
+        <button onclick="setColor(0,0,0, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2" style="background:#000000;border-color:#5c3a1f;"></button> 
+        <div class="hidden sm:block w-px h-6 mx-1" style="background:#5c3a1f;"></div>
+        <button onclick="setBrightness(-1, this)" class="color-btn w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2 flex items-center justify-center" style="background:#2d1810;border-color:#ff5a3d;"> 
+          <i data-lucide="eraser" style="width:14px;height:14px;color:#ff5a3d;"></i> 
+        </button>
+      </div>
+      
+      <!-- Actions -->
+      <div class="flex gap-1 mt-1">
+        <button onclick="loadNextSample()" class="mode-btn px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg" style="background:#2d1810;color:#ff9500;border:1px solid #5c3a1f;"> 
+          <i data-lucide="sparkles" style="width:14px;height:14px;"></i> 마법의 랜덤 예시 
+        </button>
+        <button onclick="triggerClear()" class="mode-btn px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg" style="background:#2d1810;color:#ff5a3d;border:1px solid #5c3a1f;"> 
+          <i data-lucide="trash-2" style="width:14px;height:14px;"></i> 싹 지우기 
+        </button>
+      </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="flex flex-col lg:flex-row gap-4 px-4 pb-8 max-w-5xl mx-auto fade-up" style="animation-delay:0.2s;">
+      
+      <!-- Grid -->
+      <div class="flex-1 flex flex-col items-center">
+        <div id="gridContainer" class="rounded-2xl p-3 w-full max-w-md shadow-xl" style="background:#2d1810;">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <span class="text-xs font-bold" style="color:#ffb380;">🖼️ 10×10 픽셀 캔버스</span> 
+            <span id="modeLabel" class="text-xs mono px-2 py-0.5 rounded-md" style="background:#ff9500;color:#fff;">그리기 모드</span>
+          </div>
+          <div id="pixelGrid" class="grid-wrap mx-auto" style="grid-template-columns:repeat(10,1fr); aspect-ratio:1;"></div>
+        </div>
+        
+        <!-- Brightness/Color indicator -->
+        <div class="mt-2 flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-md" style="background:#2d1810;">
+          <span class="text-xs font-bold" style="color:#ffb380;">선택된 색상/밝기:</span>
+          <div id="currentColor" class="w-5 h-5 rounded" style="background:#fff; border:1px solid #5c3a1f;"></div>
+          <span id="currentVal" class="mono text-xs font-bold" style="color:#fff9f0;">255</span>
+        </div>
+      </div>
+      
+      <!-- Number View -->
+      <div class="flex-1 flex flex-col items-center">
+        <div class="rounded-2xl p-3 w-full max-w-md shadow-xl" style="background:#2d1810;">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <span class="text-xs font-bold" style="color:#ffb380;">🤖 AI가 보는 숫자 데이터</span>
+          </div>
+          <div id="numberGrid" class="grid-wrap mx-auto mono text-center" style="grid-template-columns:repeat(10,1fr); aspect-ratio:1;"></div>
+        </div>
+        
+        <!-- Info card -->
+        <div class="mt-2 rounded-xl p-3 w-full max-w-md shadow-md" style="background:#2d1810;">
+          <p id="infoText" class="text-xs leading-relaxed" style="color:#ffb380;">
+            <span style="color:#ff9500;">💡</span> AI는 이미지를 <strong style="color:#ffa366;">숫자 배열</strong>로 인식해요.<br>
+            <strong style="color:#fff9f0;">0</strong> = 검정(어두움), <strong style="color:#fff9f0;">255</strong> = 흰색(밝음)<br>
+            각 칸 하나가 <strong style="color:#ffc49e;">픽셀(pixel)</strong> 이에요!
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+<script>
+const GRID_SIZE = 10;
+let colorMode = 'grayscale'; 
+let pixels = [];
+let currentBrightness = 255;
+let currentColor = [255, 0, 0]; 
+let isMouseDown = false;
+let audioCtx = null;
+
+const pixelGrid = document.getElementById('pixelGrid');
+const numberGrid = document.getElementById('numberGrid');
+const gridContainer = document.getElementById('gridContainer');
+
+// --- 사운드 엔진 ---
+const SoundEngine = {
+  init() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  },
+  play(f, type, dur, vol) {
+    try {
+      this.init();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch(e) {}
+  }
+};
+
+// --- 압축 최적화 및 그라데이션 강화를 마친 예시 데이터 ---
+const pixelArts = {
+  // 1. 흑백 그라데이션 특화 예시 (3D 입체 구 모양 그라데이션)
+  sphere: {
+    p:["0000000000","0001221000","0012343210","0123454321","0234565432","0245676542","0235676532","0124565421","0012343210","0001221000"],
+    c:{'0':[0,0,0],'1':[0,40,80],'2':[0,70,140],'3':[0,100,190],'4':[0,130,230],'5':[50,160,255],'6':[120,200,255],'7':[180,230,255]},
+    g:{'0':0,'1':32,'2':64,'3':96,'4':128,'5':160,'6':192,'7':255}
+  },
+  // 2. 컬러 그라데이션 특화 예시 (노을빛 하늘 그라데이션)
+  sunset: {
+    p:["0000000000","1111111111","2222222222","3333333333","4444444444","5555555555","6666666666","7777777777","8888888888","9999999999"],
+    c:{'0':[20,20,60],'1':[50,20,80],'2':[90,30,100],'3':[140,40,90],'4':[190,50,70],'5':[240,80,40],'6':[255,130,20],'7':[255,180,20],'8':[255,230,60],'9':[255,255,160]},
+    g:{'0':30,'1':55,'2':80,'3':105,'4':130,'5':155,'6':180,'7':205,'8':230,'9':255}
+  },
+  heart: { p:["0022002200","0222222220","2222222222","2222222222","2222222222","0222222220","0022222200","0002222000","0000220000","0000000000"], c:{'0':[0,0,0],'2':[255,0,0]}, g:{'0':0,'2':200} },
+  smiley: { p:["0000000000","0033333300","0333333330","3303333033","3303333033","3333333333","3303333033","0330000330","0033333300","0000000000"], c:{'0':[0,0,0],'3':[255,255,0]}, g:{'0':0,'3':255} },
+  apple: { p:["0000010000","0000102200","0001022220","0033332200","0333333330","0333333330","0333333330","0333333330","0033333300","0000000000"], c:{'0':[0,0,0],'1':[139,69,19],'2':[34,139,34],'3':[255,0,0]}, g:{'0':15,'1':80,'2':150,'3':220} }
+};
+
+let artKeys = Object.keys(pixelArts);
+let shuffledKeys = [];
+let currentArtIndex = 0;
+
+function shuffleArray(arr) {
+  let a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    let j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// --- DOM 생성 ---
+for (let i = 0; i < GRID_SIZE * GRID_SIZE; i++) {
+  let cell = document.createElement('div');
+  cell.className = 'pixel-cell rounded-sm';
+  cell.style.aspectRatio = '1';
+  cell.dataset.idx = i;
+  
+  const draw = (e) => { e.preventDefault(); isMouseDown = true; paint(i); };
+  cell.addEventListener('mousedown', draw);
+  cell.addEventListener('mouseenter', () => { if (isMouseDown) paint(i); });
+  cell.addEventListener('touchstart', draw, {passive:false});
+  cell.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    let el = document.elementFromPoint(e.touches[0].clientX, e.touches[0].clientY);
+    if (el && el.dataset.idx !== undefined) paint(+el.dataset.idx);
+  }, {passive:false});
+  pixelGrid.appendChild(cell);
+
+  let numCell = document.createElement('div');
+  numCell.className = 'rounded-sm flex items-center justify-center font-bold';
+  numCell.style.aspectRatio = '1';
+  numCell.dataset.idx = i;
+  numberGrid.appendChild(numCell);
+}
+
+document.addEventListener('mouseup', () => isMouseDown = false);
+document.addEventListener('touchend', () => isMouseDown = false);
+
+// --- 그리기 함수 ---
+function paint(idx) {
+  SoundEngine.play(800, 'sine', 0.05, 0.03); 
+  
+  if (currentBrightness === -1) {
+    pixels[idx] = colorMode === 'grayscale' ? 0 : [0, 0, 0];
+  } else if (colorMode === 'grayscale') {
+    pixels[idx] = currentBrightness;
+  } else {
+    pixels[idx] = [...currentColor];
+  }
+  updateCell(idx);
+
+  let pCell = pixelGrid.children[idx];
+  pCell.classList.remove('paint-anim');
+  void pCell.offsetWidth; 
+  pCell.classList.add('paint-anim');
+}
+
+function updateCell(idx) {
+  let val = pixels[idx];
+  let pCell = pixelGrid.children[idx];
+  let nCell = numberGrid.children[idx];
+  
+  if (colorMode === 'grayscale') {
+    let hex = val.toString(16).padStart(2,'0');
+    pCell.style.background = `#${hex}${hex}${hex}`;
+
+    nCell.textContent = Math.round(val);
+    nCell.style.fontSize = '10px';
+    let intensity = val / 255;
+    nCell.style.background = `rgba(255,149,0,${0.05 + intensity * 0.35})`;
+    nCell.style.color = intensity > 0.5 ? '#fff9f0' : '#ffb380';
+  } else {
+    pCell.style.background = `rgb(${val[0]},${val[1]},${val[2]})`;
+
+    let intensity = (val[0]*0.299 + val[1]*0.587 + val[2]*0.114) / 255;
+    nCell.innerHTML = `${Math.round(val[0])}<br>${Math.round(val[1])}<br>${Math.round(val[2])}`;
+    nCell.style.fontSize = '8px';
+    nCell.style.lineHeight = '1';
+    nCell.style.background = `rgba(255,149,0,${0.05 + intensity * 0.35})`;
+    nCell.style.color = intensity > 0.5 ? '#fff9f0' : '#ffb380';
+  }
+}
+
+// --- 조작 함수 ---
+function setColorMode(m) {
+  colorMode = m;
+  let bg = document.getElementById('btnGrayscale'), bc = document.getElementById('btnColor');
+  let gc = document.getElementById('grayscaleControls'), cc = document.getElementById('colorControls');
+  
+  if (m === 'grayscale') {
+    bg.style.background = '#ff9500'; bg.style.color = '#fff'; bg.classList.add('active');
+    bc.style.background = 'transparent'; bc.style.color = '#ffb380'; bc.classList.remove('active');
+    gc.style.display = 'flex'; cc.style.display = 'none';
+    setBrightness(255, document.getElementById('defaultGrayBtn')); 
+  } else {
+    bc.style.background = '#ffa366'; bc.style.color = '#1a0f00'; bc.classList.add('active');
+    bg.style.background = 'transparent'; bg.style.color = '#ffb380'; bg.classList.remove('active');
+    gc.style.display = 'none'; cc.style.display = 'flex';
+    setColor(255, 0, 0, document.getElementById('defaultColorBtn')); 
+  }
+  
+  currentArtIndex = 0; 
+  shuffledKeys = shuffleArray(artKeys);
+  loadNextSample(); 
+}
+
+function triggerBtnAnim(btnEl) {
+  SoundEngine.play(600, 'sine', 0.1, 0.08); 
+  let display = document.getElementById('currentColor');
+  display.classList.remove('pop-anim');
+  void display.offsetWidth; 
+  display.classList.add('pop-anim');
+  
+  if(btnEl) {
+    document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active-color'));
+    btnEl.classList.add('active-color');
+  }
+}
+
+function setBrightness(val, btnEl) {
+  triggerBtnAnim(btnEl);
+  currentBrightness = val;
+  let display = document.getElementById('currentColor');
+  let valText = document.getElementById('currentVal');
+  if (val === -1) {
+    display.style.background = '#1e293b'; display.style.borderColor = '#ef4444';
+    valText.textContent = '지우기'; valText.style.color = '#ef4444';
+  } else {
+    let hex = val.toString(16).padStart(2,'0');
+    display.style.background = `#${hex}${hex}${hex}`; display.style.borderColor = '#334155';
+    valText.textContent = val; valText.style.color = '#f1f5f9';
+  }
+}
+
+function setColor(r, g, b, btnEl) {
+  triggerBtnAnim(btnEl);
+  currentColor = [r, g, b];
+  currentBrightness = 255; 
+  let display = document.getElementById('currentColor');
+  let valText = document.getElementById('currentVal');
+  display.style.background = `rgb(${r},${g},${b})`; 
+  display.style.borderColor = '#5c3a1f';
+  valText.textContent = `R:${r} G:${g} B:${b}`; 
+  valText.style.color = '#f1f5f9';
+}
+
+function triggerClear() {
+  SoundEngine.play(300, 'sawtooth', 0.2, 0.08);
+  gridContainer.classList.remove('shake-anim');
+  void gridContainer.offsetWidth;
+  gridContainer.classList.add('shake-anim');
+  
+  if (colorMode === 'grayscale') {
+    pixels = Array(GRID_SIZE * GRID_SIZE).fill(0);
+  } else {
+    pixels = Array(GRID_SIZE * GRID_SIZE).fill(null).map(() => [0, 0, 0]);
+  }
+  for (let i = 0; i < pixels.length; i++) updateCell(i);
+}
+
+function loadNextSample() {
+  SoundEngine.play(540, 'square', 0.08, 0.04); 
+  if (shuffledKeys.length === 0 || currentArtIndex >= shuffledKeys.length) {
+    shuffledKeys = shuffleArray(artKeys);
+    currentArtIndex = 0;
+  }
+  let type = shuffledKeys[currentArtIndex];
+  let art = pixelArts[type];
+  
+  for (let row = 0; row < GRID_SIZE; row++) {
+    for (let col = 0; col < GRID_SIZE; col++) {
+      let idx = row * GRID_SIZE + col;
+      let charCode = art.p[row][col];
+      
+      if (colorMode === 'grayscale') {
+        pixels[idx] = art.g[charCode];
+      } else {
+        pixels[idx] = [...art.c[charCode]];
+      }
+      updateCell(idx);
+    }
+  }
+  currentArtIndex++;
+}
+
+// 최초 실행
+lucide.createIcons();
+loadNextSample(); 
+
+</script>
+</body>
+</html>
