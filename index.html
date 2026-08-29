@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>AI 눈으로 보기 - 세종수학체험센터</title>
+<style>
+/* ── 외부 CDN 의존성 없음: 인터넷이 끊겨도 100% 동작 ───────────────── */
+:root{
+  --bg:#1a0f00; --card:#2d1810; --card2:#3a2015; --line:#5c3a1f;
+  --accent:#ff9500; --accent2:#ffb380; --text:#fff9f0; --danger:#ff5a3d;
+  --mono:'JetBrains Mono','D2Coding','Consolas','Menlo',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none !important}   /* display:flex 가 [hidden] 을 덮어쓰지 않도록 */
+body{
+  font-family:'Pretendard','Noto Sans KR',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  background:var(--bg); color:var(--text); -webkit-text-size-adjust:100%;
+  overscroll-behavior:contain; padding-bottom:24px;
+}
+.mono{font-family:var(--mono)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 12px}
+
+/* 헤더 */
+header{text-align:center;padding:14px 12px 6px}
+.titlebar{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left}
+.logo{height:54px;width:auto;flex:none;user-select:none;-webkit-user-drag:none}
+h1{font-size:clamp(19px,4.6vw,28px);font-weight:800;margin-bottom:4px}
+.sub{font-size:13px;color:var(--accent2)}
+
+/* 수학 배너 */
+.mathbar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 4px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:8px 14px;text-align:center;min-width:112px}
+.stat b{display:block;font-family:var(--mono);font-size:17px;color:var(--accent)}
+.stat span{font-size:11px;color:var(--accent2)}
+
+/* 툴바 */
+.toolbar{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0 6px}
+.seg{display:flex;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.seg button{background:transparent;border:0;color:var(--accent2);font:inherit;font-size:13px;
+  font-weight:700;padding:9px 20px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#2a1200}
+
+.palette{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;max-width:520px}
+.palette .lab{font-size:12px;font-weight:700;color:var(--accent2)}
+.sw{width:30px;height:30px;border-radius:8px;border:2px solid var(--line);cursor:pointer;
+  padding:0;position:relative;transition:transform .1s}
+.sw:hover{transform:scale(1.12)}
+.sw[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,149,0,.55);transform:scale(1.12)}
+.sw.eraser{background:var(--card2);border-color:var(--danger);display:flex;align-items:center;justify-content:center}
+.divider{width:1px;height:26px;background:var(--line);margin:0 4px}
+
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.btn{background:var(--card);border:1px solid var(--line);color:var(--accent);font:inherit;
+  font-size:12px;font-weight:700;padding:9px 14px;border-radius:12px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;transition:transform .1s,background .15s}
+.btn:hover{background:var(--card2)}
+.btn:active{transform:scale(.95)}
+.btn.warn{color:var(--danger)}
+.btn.primary{background:var(--accent);color:#2a1200;border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+svg.ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* 본문 2단 */
+.panels{display:grid;grid-template-columns:1fr;gap:14px;margin-top:6px}
+.side{display:flex;flex-direction:column;gap:10px}
+
+/* ── 태블릿 가로: 캔버스 | 숫자판 나란히, 설명은 그 아래 전체 폭 ────── */
+@media(min-width:940px){
+  .panels{grid-template-columns:1fr 1fr;align-items:start}
+  .side{grid-column:1/-1}      /* 설명·수학 배너는 캔버스 아래 가로 전체 */
+  /* 두 격자는 화면 높이와 무관하게 늘 같은 크기 (세로로 쪼그라들지 않음) */
+  .gridbox{max-width:500px;margin-inline:auto}
+  .phead{min-height:26px}      /* 두 패널의 제목 줄 높이를 맞춰 격자 시작선을 정렬 */
+}
+
+/* 상단을 납작하게: 넓고 높이가 넉넉지 않은 화면(갤럭시탭 가로 등) */
+@media(min-width:940px) and (max-height:950px){
+  header{padding:6px 12px 2px}
+  .logo{height:44px}
+  .titletext{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-size:21px;margin-bottom:0}
+  .sub{font-size:12px}
+  .toolbar{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;
+    gap:8px;padding:8px 0 2px}
+  .palette{padding:6px 10px;max-width:none}
+  .panels{margin-top:8px;gap:10px}
+  .panel{padding:10px}
+  .phead{margin-bottom:6px}
+  footer{padding:8px 12px 0}
+  body{padding-bottom:10px}
+}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.ptitle{font-size:12px;font-weight:700;color:var(--accent2)}
+.tag{font-family:var(--mono);font-size:11px;background:var(--accent);color:#2a1200;
+  padding:2px 8px;border-radius:7px;font-weight:700}
+
+/* 좌표 눈금이 있는 격자 */
+.gridbox{display:grid;grid-template-columns:20px 1fr;grid-template-rows:18px 1fr;gap:3px}
+.axis-x,.axis-y{display:grid;gap:2px;font-family:var(--mono);font-size:10px;color:#c98b52}
+.axis-x{grid-column:2;grid-row:1;grid-template-columns:repeat(10,1fr);text-align:center}
+.axis-y{grid-column:1;grid-row:2;grid-template-rows:repeat(10,1fr);align-items:center;text-align:center}
+.axis-x span,.axis-y span{transition:color .12s}
+.axis-x span.hot,.axis-y span.hot{color:var(--accent);font-weight:700}
+.cells{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(10,1fr);
+  gap:2px;aspect-ratio:1;touch-action:none}
+
+.cell{aspect-ratio:1;border-radius:3px;border:1px solid rgba(255,255,255,.07);
+  position:relative;cursor:crosshair;transition:box-shadow .1s}
+.cell:focus-visible{outline:3px solid var(--accent);outline-offset:1px;z-index:6}
+.cell.link{box-shadow:0 0 0 2px var(--accent);z-index:5}
+@keyframes pulse{0%{transform:scale(1)}45%{transform:scale(1.28)}100%{transform:scale(1)}}
+.cell.hit{animation:pulse .18s ease-out;z-index:7}
+
+.ncell{aspect-ratio:1;border-radius:3px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;
+  line-height:1.05;position:relative;transition:box-shadow .1s}
+.ncell.link{box-shadow:0 0 0 2px var(--accent);z-index:5}
+
+/* 채널 선택 */
+.chans{display:flex;gap:3px}
+.chans button{background:var(--card2);border:1px solid var(--line);color:var(--accent2);
+  font:inherit;font-size:11px;font-weight:700;padding:3px 9px;border-radius:7px;cursor:pointer}
+.chans button[aria-pressed="true"]{background:var(--accent);color:#2a1200;border-color:var(--accent)}
+
+/* 정보 박스 */
+.info{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:12px 14px;margin-top:12px;font-size:13px;line-height:1.65;color:var(--accent2)}
+.info b{color:var(--text)}
+.info .k{color:var(--accent)}
+.formula{font-family:var(--mono);font-size:13px;background:var(--bg);border:1px solid var(--line);
+  border-radius:9px;padding:9px 11px;margin-top:8px;color:var(--text);overflow-x:auto;
+  white-space:normal;word-break:keep-all;line-height:1.6}
+/* 예시 그림 고르기 */
+.pick{background:var(--card);border:1px solid var(--line);color:var(--accent);font:inherit;
+  font-size:12px;font-weight:700;padding:9px 12px;border-radius:12px;cursor:pointer;
+  max-width:190px;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);
+  background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px}
+.pick:hover{background-color:var(--card2)}
+.pick optgroup{background:var(--card);color:var(--accent2);font-style:normal}
+.pick option{background:var(--card);color:var(--text);font-weight:400}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{text-align:center;font-size:11px;color:#8a5a33;padding:18px 12px 0}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="titlebar">
+    <img class="logo" alt="세종수학체험센터 상징 캐릭터" src="data:image/png;base64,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">
+    <div class="titletext">
+      <h1>세종수학체험센터 · AI 눈으로 보기</h1>
+      <p class="sub">칸을 칠하면, AI가 보는 <b>숫자</b>가 바로 옆에 나타나요</p>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="색 모드 선택">
+      <button id="btnGray" aria-pressed="true" onclick="setMode('gray')">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>흑백
+      </button>
+      <button id="btnColor" aria-pressed="false" onclick="setMode('color')">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><circle cx="15" cy="10" r="1.4" fill="currentColor"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></svg>컬러
+      </button>
+    </div>
+
+    <div class="palette" id="palGray">
+      <span class="lab">밝기</span>
+      <span id="graySwatches" style="display:contents"></span>
+      <div class="divider"></div>
+      <button class="sw eraser" onclick="pickEraser(this)" aria-pressed="false" aria-label="지우개 (0으로 만들기)" title="지우개">
+        <svg class="ic" viewBox="0 0 24 24" style="color:var(--danger)"><path d="M4 15l7-7 6 6-5 5H7z"/><path d="M9 20h11"/></svg>
+      </button>
+    </div>
+
+    <div class="palette" id="palColor" hidden>
+      <span class="lab">색상</span>
+      <span id="colorSwatches" style="display:contents"></span>
+      <div class="divider"></div>
+      <button class="sw eraser" onclick="pickEraser(this)" aria-pressed="false" aria-label="지우개 (0,0,0으로 만들기)" title="지우개">
+        <svg class="ic" viewBox="0 0 24 24" style="color:var(--danger)"><path d="M4 15l7-7 6 6-5 5H7z"/><path d="M9 20h11"/></svg>
+      </button>
+    </div>
+
+    <div class="actions">
+      <select id="artPick" class="pick" aria-label="예시 그림 고르기" onchange="loadSample(this.value)"></select>
+      <button class="btn primary" onclick="loadSample()"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5 10.1 10.9 5.5 9l4.6-1.4z"/></svg>랜덤 예시</button>
+      <button class="btn" id="btnUndo" onclick="undo()" disabled><svg class="ic" viewBox="0 0 24 24"><path d="M3 10h11a5 5 0 010 10h-3"/><path d="M7 6l-4 4 4 4"/></svg>되돌리기</button>
+      <button class="btn warn" onclick="clearAll()"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>싹 지우기</button>
+      <button class="btn" id="btnSound" aria-pressed="true" onclick="toggleSound()"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9z"/><path d="M17 9a4 4 0 010 6"/></svg><span id="sndLab">소리 켬</span></button>
+    </div>
+  </div>
+
+  <div class="panels">
+    <!-- 픽셀 캔버스 -->
+    <div class="panel">
+      <div class="phead">
+        <span class="ptitle">🖼️ 사람이 보는 그림 · 10×10 캔버스</span>
+        <span class="tag" id="toolTag">그리기 모드</span>
+      </div>
+      <div class="gridbox">
+        <div class="axis-x" id="axX" aria-hidden="true"></div>
+        <div class="axis-y" id="axY" aria-hidden="true"></div>
+        <div class="cells" id="pixelGrid" role="grid" aria-label="픽셀 캔버스. 방향키로 이동, 스페이스로 칠하기"></div>
+      </div>
+    </div>
+
+    <!-- 숫자 격자 -->
+    <div class="panel">
+      <div class="phead">
+        <span class="ptitle">🤖 AI가 보는 숫자</span>
+        <div class="chans" id="chans" hidden role="group" aria-label="채널 선택">
+          <button aria-pressed="true"  onclick="setChan('all')">RGB</button>
+          <button aria-pressed="false" onclick="setChan('r')">R</button>
+          <button aria-pressed="false" onclick="setChan('g')">G</button>
+          <button aria-pressed="false" onclick="setChan('b')">B</button>
+        </div>
+      </div>
+      <div class="gridbox">
+        <div class="axis-x" id="nAxX" aria-hidden="true"></div>
+        <div class="axis-y" id="nAxY" aria-hidden="true"></div>
+        <div class="cells" id="numberGrid" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <!-- 설명 + 수학 배너: 넓은 화면에선 오른쪽 세로 칸으로 빠져 위쪽을 비워 준다 -->
+    <aside class="side">
+      <div class="info" id="info"></div>
+      <div class="mathbar">
+        <div class="stat"><b>10 × 10 = 100</b><span>픽셀(칸)의 개수</span></div>
+        <div class="stat"><b id="statLevels">2<sup>8</sup> = 256</b><span id="statLevelsLab">밝기 단계 (0~255)</span></div>
+        <div class="stat"><b id="statNums">100</b><span id="statNumsLab">그림을 담은 숫자 개수</span></div>
+      </div>
+    </aside>
+  </div>
+
+  <p class="sr" id="live" role="status" aria-live="polite"></p>
+
+  <footer>세종수학체험센터 · 인터넷 없이도 열립니다 (외부 라이브러리 0개)</footer>
+</div>
+
+<script>
+"use strict";
+const N = 10, TOTAL = N * N;
+
+/* ── 상태 ─────────────────────────────────────────────────────────
+   픽셀은 언제나 [R,G,B]로 저장한다. '흑백'은 저장 방식이 아니라 보는 방식.
+   그래서 모드를 바꿔도 그림이 사라지지 않고, 흑백 값은 항상 실제 공식으로 계산된다. */
+let px = Array.from({length: TOTAL}, () => [0, 0, 0]);
+let mode = 'gray';        // 'gray' | 'color'
+let chan = 'all';         // 숫자판 채널
+let ink = [255,255,255];  // 현재 붓 색
+let erasing = false;
+let drawing = false;
+let focusIdx = 0;
+let soundOn = true;
+const history = [];
+
+/* 흑백 변환 공식 — 사람 눈은 초록에 가장 민감해서 가중치가 다르다 */
+const LUMA = (p) => Math.round(p[0]*0.299 + p[1]*0.587 + p[2]*0.114);
+
+/* ── 예시 그림 ────────────────────────────────────────────────────
+   색만 정의하고 흑백 값은 공식으로 유도한다 → 두 모드가 언제나 수학적으로 일치.
+   kind: 'gray'=흑백에서 잘 보임 · 'color'=컬러에서 잘 보임 · 'both'=둘 다 */
+const ARTS = {
+  /* ── 흑백 전용: 밝기 단계·명암을 눈으로 익히는 그림 ── */
+  steps:   { name:'밝기 계단 (0→255)', kind:'both',
+             p:["0123456789","0123456789","0123456789","0123456789","0123456789","0123456789","0123456789","0123456789","0123456789","0123456789"],
+             c:{'0':[0,0,0],'1':[28,28,28],'2':[57,57,57],'3':[85,85,85],'4':[113,113,113],'5':[142,142,142],'6':[170,170,170],'7':[198,198,198],'8':[227,227,227],'9':[255,255,255]} },
+  checker: { name:'흑백 체크무늬 (0과 255만)', kind:'gray',
+             p:["0011001100","0011001100","1100110011","1100110011","0011001100","0011001100","1100110011","1100110011","0011001100","0011001100"],
+             c:{'0':[0,0,0],'1':[255,255,255]} },
+  radial:  { name:'빛 번짐 (동심원)', kind:'gray',
+             p:["0011111100","0122222210","1233333321","1234444321","1234554321","1234554321","1234444321","1233333321","0122222210","0011111100"],
+             c:{'0':[0,0,0],'1':[51,51,51],'2':[102,102,102],'3':[153,153,153],'4':[204,204,204],'5':[255,255,255]} },
+  sphere:  { name:'입체 구 (그림자)', kind:'gray',
+             p:["0000000000","0001221000","0012343210","0123454321","0234565432","0245676542","0235676532","0124565421","0012343210","0001221000"],
+             c:{'0':[0,0,0],'1':[29,29,29],'2':[57,57,57],'3':[87,87,87],'4':[124,124,124],'5':[165,165,165],'6':[205,205,205],'7':[245,245,245]} },
+  digit3:  { name:'손글씨 숫자 3', kind:'gray',
+             p:["0122221000","1222222100","0100012210","0000012210","0001222100","0001222100","0000012210","0100012210","1222222100","0122221000"],
+             c:{'0':[0,0,0],'1':[110,110,110],'2':[255,255,255]} },
+  moon:    { name:'보름달 (분화구)', kind:'gray',
+             p:["0011111100","0133333310","1333233331","1332233331","1333333231","1323333331","1333332331","1333333331","0133333310","0011111100"],
+             c:{'0':[0,0,0],'1':[140,140,140],'2':[95,95,95],'3':[230,230,230]} },
+
+  /* ── 둘 다 잘 어울리는 그림 ── */
+  heart:   { name:'하트', kind:'both',
+             p:["0022002200","0222222220","2222222222","2222222222","2222222222","0222222220","0022222200","0002222000","0000220000","0000000000"],
+             c:{'0':[0,0,0],'2':[255,0,0]} },
+  star:    { name:'별', kind:'both',
+             p:["0000110000","0001111000","0001111000","1111111111","0111111110","0011111100","0011111100","0111001110","0110000110","0000000000"],
+             c:{'0':[0,0,0],'1':[255,255,0]} },
+  penguin: { name:'펭귄', kind:'both',
+             p:["0001111000","0011111100","0012112100","0011331100","0111111110","1112222111","1122222211","0122222210","0112222110","0033003300"],
+             c:{'0':[0,128,255],'1':[0,0,0],'2':[255,255,255],'3':[255,128,0]} },
+
+  /* ── 컬러 전용: 색을 숫자 3개로 나눠 보는 그림 ── */
+  rainbow: { name:'무지개 (10색 띠)', kind:'color',
+             p:["0000000000","1111111111","2222222222","3333333333","4444444444","5555555555","6666666666","7777777777","8888888888","9999999999"],
+             c:{'0':[255,0,0],'1':[255,128,0],'2':[255,255,0],'3':[128,255,0],'4':[0,255,0],'5':[0,255,128],'6':[0,255,255],'7':[0,128,255],'8':[0,0,255],'9':[128,0,255]} },
+  rgbmix:  { name:'빛의 삼원색 섞기', kind:'color',
+             p:["1111111111","1111111111","2222222222","2222222222","3333333333","3333333333","4444444444","5555555555","6666666666","7777777777"],
+             c:{'1':[255,0,0],'2':[0,255,0],'3':[0,0,255],'4':[255,255,0],'5':[0,255,255],'6':[255,0,255],'7':[255,255,255]} },
+  sunset:  { name:'노을 하늘', kind:'color',
+             p:["0000000000","1111111111","2222222222","3333333333","4444444444","5555555555","6666666666","7777777777","8888888888","9999999999"],
+             c:{'0':[20,20,60],'1':[50,20,80],'2':[90,30,100],'3':[140,40,90],'4':[190,50,70],'5':[240,80,40],'6':[255,130,20],'7':[255,180,20],'8':[255,230,60],'9':[255,255,160]} },
+  apple:   { name:'사과', kind:'color',
+             p:["0000010000","0000102200","0001022220","0033332200","0333333330","0333333330","0333333330","0333333330","0033333300","0000000000"],
+             c:{'0':[0,0,0],'1':[128,64,0],'2':[0,255,0],'3':[255,0,0]} },
+  tree:    { name:'나무', kind:'color',
+             p:["0000220000","0002222000","0022222200","0222222220","0022222200","0222222220","0022222200","0000110000","0000110000","0033333300"],
+             c:{'0':[0,0,0],'1':[128,64,0],'2':[0,255,0],'3':[128,255,0]} },
+  house:   { name:'집', kind:'color',
+             p:["0000000000","0000110000","0001111000","0011111100","0111111110","0022222200","0024223300","0022223300","0022223300","0000000000"],
+             c:{'0':[0,128,255],'1':[255,0,0],'2':[255,255,255],'3':[128,64,0],'4':[0,255,255]} },
+  flower:  { name:'꽃', kind:'color',
+             p:["0011001100","0111111110","0111221110","0111221110","0011111100","0001111000","0000330000","0033330000","0000333300","0000330000"],
+             c:{'0':[0,0,0],'1':[255,0,128],'2':[255,255,0],'3':[0,255,0]} },
+  melon:   { name:'수박 한 조각', kind:'color',
+             p:["0000000000","0000330000","0003333000","0033433300","0333333330","3334333433","3333333333","2222222222","1111111111","0000000000"],
+             c:{'0':[0,0,0],'1':[0,255,0],'2':[255,255,255],'3':[255,0,0],'4':[0,0,0]} },
+
+  /* ── 흑백 추가 ── */
+  steps2:  { name:'밝기 계단 (가로줄)', kind:'gray',
+             p:["0000000000","1111111111","2222222222","3333333333","4444444444","5555555555","6666666666","7777777777","8888888888","9999999999"],
+             c:{'0':[0,0,0],'1':[28,28,28],'2':[57,57,57],'3':[85,85,85],'4':[113,113,113],'5':[142,142,142],'6':[170,170,170],'7':[198,198,198],'8':[227,227,227],'9':[255,255,255]} },
+  finechk: { name:'잔 체크무늬 (한 칸씩)', kind:'gray',
+             p:["0101010101","1010101010","0101010101","1010101010","0101010101","1010101010","0101010101","1010101010","0101010101","1010101010"],
+             c:{'0':[0,0,0],'1':[255,255,255]} },
+  diag:    { name:'대각선 그라데이션', kind:'gray',
+             p:["0011223344","0112233445","1122334455","1223344556","2233445566","2334455667","3344556677","3445566778","4455667788","4556677889"],
+             c:{'0':[0,0,0],'1':[28,28,28],'2':[57,57,57],'3':[85,85,85],'4':[113,113,113],'5':[142,142,142],'6':[170,170,170],'7':[198,198,198],'8':[227,227,227],'9':[255,255,255]} },
+  digit7:  { name:'손글씨 숫자 7', kind:'gray',
+             p:["0222222220","0222222220","0000000220","0000002210","0000022100","0000221000","0002210000","0022100000","0221000000","0220000000"],
+             c:{'0':[0,0,0],'1':[110,110,110],'2':[255,255,255]} },
+  digit0:  { name:'손글씨 숫자 0', kind:'gray',
+             p:["0002222000","0022222200","0221001220","2210000122","2210000122","2210000122","2210000122","0221001220","0022222200","0002222000"],
+             c:{'0':[0,0,0],'1':[110,110,110],'2':[255,255,255]} },
+
+  /* ── 수학 기호 (흑백·컬러 모두에서 또렷하게 보이는 색으로) ── */
+  sigma:   { name:'Σ 시그마 (합)', kind:'both',
+             p:["0000000000","1111111111","1110000000","0111000000","0011100000","0011100000","0111000000","1110000000","1111111111","0000000000"],
+             c:{'0':[0,0,0],'1':[255,255,0]} },
+  pi:      { name:'π 파이', kind:'both',
+             p:["0000000000","0111111110","0111111110","0011001100","0011001100","0011001100","0011001100","0011001100","0011001100","0000000000"],
+             c:{'0':[0,0,0],'1':[0,255,128]} },
+
+  /* ── 컬러 계단·그라데이션 (흑백 계단의 컬러판) ── */
+  redsteps: { name:'빨강 계단 (R만 0→255)', kind:'color',
+             p:["0123456789","0123456789","0123456789","0123456789","0123456789","0123456789","0123456789","0123456789","0123456789","0123456789"],
+             c:{'0':[0,0,0],'1':[28,0,0],'2':[57,0,0],'3':[85,0,0],'4':[113,0,0],'5':[142,0,0],'6':[170,0,0],'7':[198,0,0],'8':[227,0,0],'9':[255,0,0]} },
+  rgbsteps: { name:'삼색 계단 (R·G·B·회색)', kind:'color',
+             p:["0123456789","0123456789","0123456789","abcdefghij","abcdefghij","abcdefghij","klmnopqrst","klmnopqrst","klmnopqrst","uvwxyzABCD"],
+             c:{'0':[0,0,0],'1':[28,0,0],'2':[57,0,0],'3':[85,0,0],'4':[113,0,0],'5':[142,0,0],'6':[170,0,0],'7':[198,0,0],'8':[227,0,0],'9':[255,0,0],'a':[0,0,0],'b':[0,28,0],'c':[0,57,0],'d':[0,85,0],'e':[0,113,0],'f':[0,142,0],'g':[0,170,0],'h':[0,198,0],'i':[0,227,0],'j':[0,255,0],'k':[0,0,0],'l':[0,0,28],'m':[0,0,57],'n':[0,0,85],'o':[0,0,113],'p':[0,0,142],'q':[0,0,170],'r':[0,0,198],'s':[0,0,227],'t':[0,0,255],'u':[0,0,0],'v':[28,28,28],'w':[57,57,57],'x':[85,85,85],'y':[113,113,113],'z':[142,142,142],'A':[170,170,170],'B':[198,198,198],'C':[227,227,227],'D':[255,255,255]} },
+  rgfield: { name:'가로는 R, 세로는 G', kind:'color',
+             p:["0011223344","0011223344","5566778899","5566778899","aabbccddee","aabbccddee","ffgghhiijj","ffgghhiijj","kkllmmnnoo","kkllmmnnoo"],
+             c:{'0':[0,0,0],'1':[64,0,0],'2':[128,0,0],'3':[192,0,0],'4':[255,0,0],'5':[0,64,0],'6':[64,64,0],'7':[128,64,0],'8':[192,64,0],'9':[255,64,0],'a':[0,128,0],'b':[64,128,0],'c':[128,128,0],'d':[192,128,0],'e':[255,128,0],'f':[0,192,0],'g':[64,192,0],'h':[128,192,0],'i':[192,192,0],'j':[255,192,0],'k':[0,255,0],'l':[64,255,0],'m':[128,255,0],'n':[192,255,0],'o':[255,255,0]} },
+  diagmix: { name:'대각선 색 섞임 (빨강→파랑)', kind:'color',
+             p:["0011223344","0112233445","1122334455","1223344556","2233445566","2334455667","3344556677","3445566778","4455667788","4556677889"],
+             c:{'0':[255,0,0],'1':[227,0,28],'2':[198,0,57],'3':[170,0,85],'4':[142,0,113],'5':[113,0,142],'6':[85,0,170],'7':[57,0,198],'8':[28,0,227],'9':[0,0,255]} },
+
+  /* ── 컬러 추가 ── */
+  rocket:  { name:'로켓', kind:'color',
+             p:["0000110000","0001111000","0022222200","0022332200","0022222200","0022222200","0122222210","1122222211","0004444000","0000550000"],
+             c:{'0':[0,0,0],'1':[255,0,0],'2':[255,255,255],'3':[0,255,255],'4':[255,128,0],'5':[255,255,0]} },
+  rain:    { name:'구름과 비', kind:'color',
+             p:["0011110000","0111111100","1111111110","0111111100","0020020020","0020020020","0002002002","0002002002","0020020020","0020020020"],
+             c:{'0':[0,128,255],'1':[255,255,255],'2':[0,0,255]} },
+  ghost:   { name:'유령', kind:'color',
+             p:["0011111100","0111111110","1122112211","1122112211","1111111111","1111331111","1111111111","1111111111","1101101101","0000000000"],
+             c:{'0':[0,0,255],'1':[255,255,255],'2':[0,0,0],'3':[255,0,128]} }
+};
+const ART_KEYS = Object.keys(ARTS);
+/* 현재 모드에 어울리는 그림만 고른다 */
+const pool = () => ART_KEYS.filter(k => ARTS[k].kind === 'both' || ARTS[k].kind === mode);
+let bag = [];
+
+/* ── 소리 (첫 사용자 조작 후에만 생성 → 자동재생 경고 없음) ─────────── */
+let ac = null;
+function beep(f, type, dur, vol){
+  if (!soundOn) return;
+  try{
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume().catch(()=>{});
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, ac.currentTime);
+    g.gain.setValueAtTime(vol, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + dur);
+  }catch(e){}
+}
+function toggleSound(){
+  soundOn = !soundOn;
+  const b = document.getElementById('btnSound');
+  b.setAttribute('aria-pressed', String(soundOn));
+  document.getElementById('sndLab').textContent = soundOn ? '소리 켬' : '소리 끔';
+  if (soundOn) beep(700,'sine',.08,.05);
+}
+
+/* ── 격자 만들기 ──────────────────────────────────────────────── */
+const pixelGrid = document.getElementById('pixelGrid');
+const numberGrid = document.getElementById('numberGrid');
+
+for (let i = 0; i < N; i++){
+  for (const id of ['axX','nAxX','axY','nAxY']){
+    const s = document.createElement('span'); s.textContent = i;
+    document.getElementById(id).appendChild(s);
+  }
+}
+
+for (let i = 0; i < TOTAL; i++){
+  const c = document.createElement('div');
+  c.className = 'cell';
+  c.dataset.idx = i;                     /* ← 이 표시는 캔버스 칸에만 붙인다 */
+  c.setAttribute('role','gridcell');
+  c.tabIndex = i === 0 ? 0 : -1;
+  c.addEventListener('pointerdown', onDown);
+  c.addEventListener('pointerenter', () => { if (drawing) paint(i); hover(i); });
+  c.addEventListener('pointerleave', () => hover(-1));
+  c.addEventListener('keydown', onKey);
+  c.addEventListener('focus', () => hover(i));
+  pixelGrid.appendChild(c);
+
+  const n = document.createElement('div');
+  n.className = 'ncell';                  /* 숫자칸에는 idx를 붙이지 않는다 */
+  n.addEventListener('pointerenter', () => hover(i));
+  n.addEventListener('pointerleave', () => hover(-1));
+  numberGrid.appendChild(n);
+}
+
+function onDown(e){
+  e.preventDefault();
+  /* 터치는 기본적으로 첫 요소에 캡처되어 pointerenter가 안 뜬다 → 캡처 해제 */
+  if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+  snapshot();
+  drawing = true;
+  const i = +e.currentTarget.dataset.idx;
+  e.currentTarget.focus({preventScroll:true});
+  paint(i);
+}
+addEventListener('pointerup', () => drawing = false);
+addEventListener('pointercancel', () => drawing = false);
+
+function onKey(e){
+  const i = +e.currentTarget.dataset.idx;
+  let t = i;
+  if (e.key === 'ArrowRight') t = i % N === N-1 ? i : i+1;
+  else if (e.key === 'ArrowLeft') t = i % N === 0 ? i : i-1;
+  else if (e.key === 'ArrowDown') t = i + N < TOTAL ? i + N : i;
+  else if (e.key === 'ArrowUp') t = i - N >= 0 ? i - N : i;
+  else if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); snapshot(); paint(i); return; }
+  else return;
+  e.preventDefault();
+  pixelGrid.children[i].tabIndex = -1;
+  const el = pixelGrid.children[t];
+  el.tabIndex = 0; el.focus();
+  if (e.shiftKey){ snapshot(); paint(t); }
+}
+
+/* ── 그리기 ───────────────────────────────────────────────────── */
+function paint(i){
+  beep(820,'sine',.04,.025);
+  px[i] = erasing ? [0,0,0] : (mode === 'gray' ? [ink[0],ink[0],ink[0]] : [...ink]);
+  drawCell(i);
+  const el = pixelGrid.children[i];
+  el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
+}
+
+function drawCell(i){
+  const p = px[i], L = LUMA(p);
+  const cell = pixelGrid.children[i], num = numberGrid.children[i];
+  cell.style.background = mode === 'gray' ? `rgb(${L},${L},${L})` : `rgb(${p[0]},${p[1]},${p[2]})`;
+
+  const shade = (mode === 'gray' ? L : L) / 255;
+  num.style.background = `rgba(255,149,0,${0.06 + shade*0.34})`;
+  num.style.color = shade > 0.45 ? '#fff9f0' : '#ffb380';
+
+  if (mode === 'gray'){
+    num.textContent = L;
+    num.style.fontSize = 'clamp(9px,2.4vw,14px)';
+  } else if (chan === 'all'){
+    num.innerHTML = `<span>${p[0]}</span><span>${p[1]}</span><span>${p[2]}</span>`;
+    num.style.fontSize = 'clamp(8px,1.9vw,12px)';
+  } else {
+    const k = chan === 'r' ? 0 : chan === 'g' ? 1 : 2;
+    num.textContent = p[k];
+    num.style.fontSize = 'clamp(9px,2.4vw,14px)';
+  }
+}
+const drawAll = () => { for (let i = 0; i < TOTAL; i++) drawCell(i); };
+
+/* ── 두 격자 연결 (한쪽에 올리면 반대쪽이 같이 빛난다) ──────────────── */
+let hotIdx = -1;
+function hover(i){
+  if (i === hotIdx) return;
+  if (hotIdx >= 0){
+    pixelGrid.children[hotIdx].classList.remove('link');
+    numberGrid.children[hotIdx].classList.remove('link');
+  }
+  hotIdx = i;
+  const xs = document.querySelectorAll('#axX span, #nAxX span');
+  const ys = document.querySelectorAll('#axY span, #nAxY span');
+  xs.forEach(s => s.classList.remove('hot')); ys.forEach(s => s.classList.remove('hot'));
+  if (i >= 0){
+    pixelGrid.children[i].classList.add('link');
+    numberGrid.children[i].classList.add('link');
+    const r = Math.floor(i / N), c = i % N;
+    xs.forEach(s => { if (+s.textContent === c) s.classList.add('hot'); });
+    ys.forEach(s => { if (+s.textContent === r) s.classList.add('hot'); });
+  }
+  renderInfo();
+}
+
+/* ── 안내문 ───────────────────────────────────────────────────── */
+function renderInfo(){
+  const box = document.getElementById('info');
+  if (hotIdx < 0){
+    box.innerHTML = mode === 'gray'
+      ? `<span class="k">💡</span> 한 칸이 <b>픽셀(pixel)</b> 하나예요. AI에게 그림은 <b>숫자가 적힌 표</b>일 뿐이에요.<br>
+         <b>0</b> = 가장 어두움(검정), <b>255</b> = 가장 밝음(흰색). 그 사이 값은 회색이고, 단계는 모두
+         <b class="k">2<sup>8</sup> = 256</b>가지예요. 컴퓨터가 한 칸에 <b>8비트</b>를 쓰기 때문이에요.
+         <div class="formula">칸에 마우스를 올리거나, 방향키로 옮겨 보세요 → 좌표와 값이 여기 나와요</div>`
+      : `<span class="k">💡</span> 컬러는 한 칸에 <b>빨강·초록·파랑</b> 숫자 <b>3개</b>가 들어가요. 그래서 숫자는
+         <b class="k">100 × 3 = 300개</b>. 만들 수 있는 색은
+         <b class="k">256 × 256 × 256 = 16,777,216</b>가지예요.<br>
+         색칸은 왼쪽부터 <b>빛의 삼원색</b> → <b>둘씩 섞은 색</b> → <b>사이 색</b> → <b>무채색</b> 순서예요.
+         <div class="formula">빨강 <b>255 0 0</b> + 초록 <b>0 255 0</b> = 노랑 <b>255 255 0</b> &nbsp;·&nbsp;
+           셋 다 255면 <b>흰색</b>, 셋 다 0이면 <b>검정</b>, 세 숫자가 같으면 <b>회색</b>이에요.</div>`;
+    return;
+  }
+  const p = px[hotIdx], L = LUMA(p), r = Math.floor(hotIdx/N), c = hotIdx % N;
+  const pos = `<b>${r}행 ${c}열</b> <span class="k">(가로 ${c}, 세로 ${r})</span> · 왼쪽 위에서 <b>${hotIdx+1}번째</b> 칸`;
+  box.innerHTML = mode === 'gray'
+    ? `📍 ${pos}<br>이 칸의 밝기 값은 <b class="k">${L}</b> 이에요.
+       <div class="formula">밝기 ${L} = 0~255 중 ${L}번째 단계 &nbsp;|&nbsp; 흰색까지 ${255-L} 남음</div>`
+    : `📍 ${pos}<br>이 칸의 색은 <b class="k">R ${p[0]} · G ${p[1]} · B ${p[2]}</b> 예요.
+       <div class="formula">흑백으로 바꾸면 → 0.299×${p[0]} + 0.587×${p[1]} + 0.114×${p[2]} = <b>${L}</b></div>
+       <div style="margin-top:6px;font-size:12px">초록에 곱하는 수가 가장 큰 이유는, 사람 눈이 초록빛을 가장 밝게 느끼기 때문이에요. (가중평균!)</div>`;
+}
+
+/* ── 팔레트 ───────────────────────────────────────────────────── */
+const GRAYS = [0,32,64,96,128,160,192,224,255];
+
+/* 색은 전부 0 · 64 · 128 · 255 로만 만든다.
+   숫자가 눈에 읽히는 값이라야 "색 = 숫자 3개"가 손에 잡힌다. */
+const COLOR_GROUPS = [
+  { name:'빛의 삼원색', colors:[
+      [[255,0,0],'빨강'], [[0,255,0],'초록'], [[0,0,255],'파랑'] ] },
+  { name:'둘씩 섞은 색', colors:[
+      [[255,255,0],'노랑'], [[0,255,255],'청록'], [[255,0,255],'자홍'] ] },
+  { name:'사이 색', colors:[
+      [[255,128,0],'주황'], [[128,255,0],'연두'], [[0,255,128],'민트'],
+      [[0,128,255],'하늘'], [[128,0,255],'보라'], [[255,0,128],'분홍'], [[128,64,0],'갈색'] ] },
+  { name:'무채색 (세 숫자가 같음)', colors:[
+      [[255,255,255],'흰색'], [[128,128,128],'회색'], [[0,0,0],'검정'] ] }
+];
+const COLORS = COLOR_GROUPS.flatMap(g => g.colors);
+const gs = document.getElementById('graySwatches');
+GRAYS.forEach(v => {
+  const b = document.createElement('button');
+  b.className = 'sw'; b.style.background = `rgb(${v},${v},${v})`;
+  b.setAttribute('aria-label', `밝기 ${v}`); b.title = `밝기 ${v}`;
+  b.setAttribute('aria-pressed', String(v === 255));
+  b.onclick = () => pickGray(v, b);
+  gs.appendChild(b);
+});
+const cs = document.getElementById('colorSwatches');
+let swIdx = 0;
+COLOR_GROUPS.forEach((grp, gi) => {
+  if (gi){ const d = document.createElement('div'); d.className = 'divider'; cs.appendChild(d); }
+  grp.colors.forEach(([rgb, nm]) => {
+    const b = document.createElement('button');
+    b.className = 'sw'; b.style.background = `rgb(${rgb})`;
+    b.setAttribute('aria-label', `${grp.name} ${nm} R${rgb[0]} G${rgb[1]} B${rgb[2]}`);
+    b.title = `${nm}  R${rgb[0]} G${rgb[1]} B${rgb[2]}`;
+    b.setAttribute('aria-pressed', String(swIdx === 0));
+    b.onclick = () => pickColor(rgb, b);
+    cs.appendChild(b); swIdx++;
+  });
+});
+
+function markSwatch(btn){
+  const scope = mode === 'gray' ? '#palGray' : '#palColor';
+  document.querySelectorAll(scope + ' .sw').forEach(b => b.setAttribute('aria-pressed','false'));
+  if (btn) btn.setAttribute('aria-pressed','true');
+}
+function setTool(txt){
+  document.getElementById('toolTag').textContent = txt;
+  document.getElementById('live').textContent = txt;
+}
+function pickGray(v, btn){
+  beep(620,'sine',.07,.05); erasing = false; ink = [v,v,v];
+  markSwatch(btn);
+  setTool(`그리기 · 밝기 ${v}`);
+}
+function pickColor(rgb, btn){
+  beep(620,'sine',.07,.05); erasing = false; ink = [...rgb];
+  markSwatch(btn);
+  setTool(`그리기 · R${rgb[0]} G${rgb[1]} B${rgb[2]}`);
+}
+function pickEraser(btn){
+  beep(420,'sine',.07,.05); erasing = true;
+  markSwatch(btn);
+  setTool('지우개 · 값을 0으로');
+}
+
+/* ── 모드 전환: 그림을 지우지 않고 "보는 방식"만 바꾼다 ─────────────── */
+function setMode(m){
+  if (m === mode) return;
+  mode = m;
+  beep(520,'square',.07,.04);
+  document.getElementById('btnGray').setAttribute('aria-pressed', String(m==='gray'));
+  document.getElementById('btnColor').setAttribute('aria-pressed', String(m==='color'));
+  document.getElementById('palGray').hidden = m !== 'gray';
+  document.getElementById('palColor').hidden = m === 'gray';
+  document.getElementById('chans').hidden = m === 'gray';
+  document.getElementById('statNums').textContent = m === 'gray' ? '100' : '300';
+  document.getElementById('statNumsLab').textContent = m === 'gray' ? '그림을 담은 숫자 개수' : '숫자 개수 (100칸 × 3)';
+  document.getElementById('statLevels').innerHTML = m === 'gray' ? '2<sup>8</sup> = 256' : '256<sup>3</sup>';
+  document.getElementById('statLevelsLab').textContent = m === 'gray' ? '밝기 단계 (0~255)' : '만들 수 있는 색의 수';
+  if (m === 'gray'){ ink = [255,255,255]; pickGray(255, document.querySelectorAll('#palGray .sw')[8]); }
+  else {
+    pickColor(COLORS[0][0], document.querySelectorAll('#palColor .sw')[0]);
+    /* 좁은 화면에서 한 칸에 숫자 3개는 너무 작다 → 한 채널씩 크게 보여준다 */
+    setChan(innerWidth < 760 ? 'r' : 'all');
+  }
+  bag = [];              /* 모드가 바뀌면 예시 뽑기 주머니도 새로 */
+  refreshPicker();
+  /* 흑백 전용 그림을 컬러로(또는 반대로) 끌고 가면 숫자가 딴판이 되어 헷갈린다.
+     새 모드에 없는 예시였다면 그 모드의 예시를 랜덤으로 새로 뽑는다.
+     학생이 직접 그린 그림(curArt 없음)은 그대로 두고, 바뀐 경우엔 되돌리기로 살릴 수 있다. */
+  if (curArt && !pool().includes(curArt)) loadSample();
+  drawAll(); renderInfo();
+}
+function setChan(c){
+  chan = c;
+  document.querySelectorAll('#chans button').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === (c === 'all' ? 'rgb' : c))));
+  drawAll();
+}
+
+/* ── 되돌리기 / 지우기 / 예시 ─────────────────────────────────── */
+function snapshot(){
+  history.push(px.map(p => [...p]));
+  if (history.length > 40) history.shift();
+  document.getElementById('btnUndo').disabled = false;
+}
+function undo(){
+  if (!history.length) return;
+  beep(400,'sine',.09,.05);
+  px = history.pop();
+  document.getElementById('btnUndo').disabled = history.length === 0;
+  drawAll(); renderInfo();
+}
+function clearAll(){
+  beep(300,'sawtooth',.16,.06);
+  snapshot();          /* 확인창 없이 바로 지우되, 되돌리기로 살릴 수 있게 먼저 저장 */
+  px = Array.from({length: TOTAL}, () => [0,0,0]);
+  curArt = '';
+  document.getElementById('artPick').value = '';
+  drawAll(); renderInfo();
+}
+/* 목록을 현재 모드에 맞게 다시 채운다 */
+let curArt = '';   /* 지금 화면에 떠 있는 예시 (모드를 바꿔도 목록에 계속 표시) */
+function refreshPicker(){
+  const sel = document.getElementById('artPick');
+  const list = pool();
+  const label = mode === 'gray' ? '흑백 예시' : '컬러 예시';
+  sel.innerHTML = `<option value="">예시 그림 고르기…</option><optgroup label="${label} ${list.length}개">`
+    + list.map(k => `<option value="${k}">${ARTS[k].name}</option>`).join('') + '</optgroup>';
+  sel.value = list.includes(curArt) ? curArt : '';
+}
+
+function loadSample(key){
+  beep(560,'square',.08,.04);
+  const list = pool();
+  if (!key || !list.includes(key)){
+    bag = bag.filter(k => list.includes(k));
+    if (!bag.length) bag = list.slice().sort(() => Math.random() - 0.5);
+    key = bag.pop();
+  } else {
+    bag = bag.filter(k => k !== key);
+  }
+  const art = ARTS[key];
+  snapshot();
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++)
+      px[r*N+c] = [...art.c[art.p[r][c]]];
+  drawAll(); renderInfo();
+  curArt = key;
+  document.getElementById('artPick').value = key;
+  document.getElementById('live').textContent = `${art.name} 예시를 불러왔어요`;
+}
+
+/* ── 시작 ─────────────────────────────────────────────────────── */
+refreshPicker();
+loadSample('steps');   /* 흑백·컬러 모두 첫 그림은 밝기 계단 */
+history.length = 0;
+document.getElementById('btnUndo').disabled = true;
+renderInfo();
+</script>
+</body>
+</html>
